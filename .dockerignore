@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.env
+.env*.local
+npm-debug.log*
+README.md
+AGENTS.md
+CLAUDE.md
+DEPLOY.md
+public/uploads
+prisma/dev.db
+prisma/migrations/dev.db
+app/generated

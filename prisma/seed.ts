@@ -3,11 +3,14 @@
 // 자체 활동 사진(my-website/images)을 이용해 초기 데이터를 채운다.
 import "dotenv/config";
 import { PrismaClient, BoardType } from "../app/generated/prisma/client";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { parseShortDate } from "../lib/dates";
 import { prepareSeedImages, albumImages } from "./prepare-images";
 
-const adapter = new PrismaBetterSqlite3({ url: process.env.DATABASE_URL! });
+const adapter = new PrismaLibSql({
+  url: process.env.DATABASE_URL!,
+  authToken: process.env.DATABASE_AUTH_TOKEN,
+});
 const prisma = new PrismaClient({ adapter });
 
 async function main() {

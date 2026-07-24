@@ -35,8 +35,9 @@ export async function GET(
   });
 
   for (const [i, file] of files.entries()) {
-    const filePath = path.join(process.cwd(), "public", file.url);
-    const buffer = await fs.readFile(filePath);
+    const buffer = file.url.startsWith("http")
+      ? Buffer.from(await (await fetch(file.url)).arrayBuffer())
+      : await fs.readFile(path.join(process.cwd(), "public", file.url));
     archive.append(buffer, { name: file.name ?? `${i + 1}${path.extname(file.url)}` });
   }
 

@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import path from "path";
-import fs from "fs/promises";
 import { isAllowedAttachment } from "@/lib/files";
+import { uploadBuffer } from "@/lib/storage";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 20 * 1024 * 1024; // 20MB — 카메라/스캔 원본 사진도 올릴 수 있도록 여유 있게 설정
 
-// 로컬 디스크(public/uploads)에 저장 — next start/dev로 상시 실행되는 서버 전제.
-// 이후 서버리스(예: Vercel/Cloudflare) 배포로 옮길 경우 파일 시스템이 휘발성이므로
-// S3/R2 등 외부 스토리지로 교체해야 함.
+// Cloud Run 컨테이너는 재시작/스케일링 시 로컬 디스크가 휘발되므로
+// Google Cloud Storage 버킷에 저장하고 공개 URL을 반환한다.
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const file = formData.get("file");
@@ -41,14 +40,11 @@ export async function POST(request: NextRequest) {
 
   const ext = path.extname(file.name) || "";
   const filename = `${randomUUID()}${ext}`;
-  const uploadDir = path.join(process.cwd(), "public", "uploads");
-  await fs.mkdir(uploadDir, { recursive: true });
-
   const buffer = Buffer.from(await file.arrayBuffer());
-  await fs.writeFile(path.join(uploadDir, filename), buffer);
+  const url = await uploadBuffer(filename, buffer, file.type || "application/octet-stream");
 
   return NextResponse.json(
-    { url: `/uploads/${filename}`, originalName: file.name },
+    { url, originalName: file.name },
     { status: 201 }
   );
 }
