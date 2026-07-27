@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 
 export const HERO_TITLE_KEY = "hero-title";
@@ -23,6 +24,13 @@ export const LOCATION_MAP_QUERY_DEFAULT = "서울특별시 관악구 낙성대�
 export async function getSiteText(key: string) {
   return prisma.siteText.findUnique({ where: { key } });
 }
+
+// 홈페이지 전용 캐시본 (관리자 페이지는 원본 getSiteText를 그대로 사용)
+export const getSiteTextCached = unstable_cache(
+  (key: string) => getSiteText(key),
+  ["site-text"],
+  { revalidate: 60 }
+);
 
 export async function setSiteText(key: string, value: string) {
   return prisma.siteText.upsert({

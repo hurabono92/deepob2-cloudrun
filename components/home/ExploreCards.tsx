@@ -1,6 +1,6 @@
 import Card from "@/components/ui/Card";
 import Link from "next/link";
-import { getSiteImage } from "@/lib/site-images";
+import { getSiteImageCached } from "@/lib/site-images";
 import {
   EXPLORE_WELFARE_IMAGE_KEY,
   EXPLORE_VOLUNTEER_IMAGE_KEY,
@@ -11,11 +11,11 @@ import {
 
 export default async function ExploreCards() {
   const [welfare, volunteer, fund, donate, orgChart] = await Promise.all([
-    getSiteImage(EXPLORE_WELFARE_IMAGE_KEY),
-    getSiteImage(EXPLORE_VOLUNTEER_IMAGE_KEY),
-    getSiteImage(EXPLORE_FUND_IMAGE_KEY),
-    getSiteImage(EXPLORE_DONATE_IMAGE_KEY),
-    getSiteImage(EXPLORE_ORGCHART_IMAGE_KEY),
+    getSiteImageCached(EXPLORE_WELFARE_IMAGE_KEY),
+    getSiteImageCached(EXPLORE_VOLUNTEER_IMAGE_KEY),
+    getSiteImageCached(EXPLORE_FUND_IMAGE_KEY),
+    getSiteImageCached(EXPLORE_DONATE_IMAGE_KEY),
+    getSiteImageCached(EXPLORE_ORGCHART_IMAGE_KEY),
   ]);
 
   return (

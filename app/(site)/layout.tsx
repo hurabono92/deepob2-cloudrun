@@ -1,9 +1,9 @@
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import Hero from "@/components/home/Hero";
-import { getHeroSlides } from "@/lib/hero-slides";
+import { getHeroSlidesCached } from "@/lib/hero-slides";
 import {
-  getSiteText,
+  getSiteTextCached,
   HERO_TITLE_KEY,
   HERO_TITLE_DEFAULT,
   HERO_SUBTITLE_KEY,
@@ -16,9 +16,9 @@ export default async function SiteLayout({
   children: React.ReactNode;
 }) {
   const [heroSlides, heroTitle, heroSubtitle] = await Promise.all([
-    getHeroSlides(),
-    getSiteText(HERO_TITLE_KEY),
-    getSiteText(HERO_SUBTITLE_KEY),
+    getHeroSlidesCached(),
+    getSiteTextCached(HERO_TITLE_KEY),
+    getSiteTextCached(HERO_SUBTITLE_KEY),
   ]);
 
   return (

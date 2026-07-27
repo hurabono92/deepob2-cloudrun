@@ -6,7 +6,7 @@ import HistorySection from "@/components/home/HistorySection";
 import QuoteBanner from "@/components/home/QuoteBanner";
 import GalleryGrid from "@/components/home/GalleryGrid";
 import { getLatestByBoard, boardMeta, BoardType } from "@/lib/posts";
-import { getSiteImage, ORG_CHART_BANNER_KEY } from "@/lib/site-images";
+import { getSiteImageCached, ORG_CHART_BANNER_KEY } from "@/lib/site-images";
 
 export default async function HomePage() {
   const [businessNews, notice, activityNews, album, orgChartImage] =
@@ -15,7 +15,7 @@ export default async function HomePage() {
       getLatestByBoard(BoardType.NOTICE, 4),
       getLatestByBoard(BoardType.ACTIVITY_NEWS, 4),
       getLatestByBoard(BoardType.ALBUM, 8),
-      getSiteImage(ORG_CHART_BANNER_KEY),
+      getSiteImageCached(ORG_CHART_BANNER_KEY),
     ]);
 
   return (

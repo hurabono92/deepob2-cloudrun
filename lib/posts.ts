@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 import { BoardType, boardMeta, boardTypeFromSlug } from "@/lib/board-meta";
 
@@ -12,13 +13,18 @@ export type PostInput = {
   authorName?: string;
 };
 
-export async function getLatestByBoard(board: BoardType, limit: number) {
-  return prisma.post.findMany({
-    where: { board, published: true },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-  });
-}
+// 홈페이지에서만 쓰는 함수라, 결과 자체를 60초간 캐싱해 매 요청마다 DB를 왕복하지 않게 한다.
+export const getLatestByBoard = unstable_cache(
+  async (board: BoardType, limit: number) => {
+    return prisma.post.findMany({
+      where: { board, published: true },
+      orderBy: { createdAt: "desc" },
+      take: limit,
+    });
+  },
+  ["latest-by-board"],
+  { revalidate: 60 }
+);
 
 export async function getPostsByBoard(
   board: BoardType,

@@ -1,8 +1,14 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 
 export async function getHeroSlides() {
   return prisma.heroSlide.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] });
 }
+
+// 홈페이지 전용 캐시본 (관리자 페이지는 원본 getHeroSlides를 그대로 사용)
+export const getHeroSlidesCached = unstable_cache(getHeroSlides, ["hero-slides"], {
+  revalidate: 60,
+});
 
 export async function createHeroSlide(imageUrl: string) {
   const last = await prisma.heroSlide.findFirst({ orderBy: { order: "desc" } });
