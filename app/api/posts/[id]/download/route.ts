@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import path from "path";
-import fs from "fs/promises";
 import { ZipArchive } from "archiver";
+import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3";
+import { r2, R2_BUCKET } from "@/lib/r2";
 import { getPostById } from "@/lib/posts";
 import { getPostImages } from "@/lib/post-images";
+import { uploadUrlToR2Key } from "@/lib/files";
 
 export async function GET(
   _request: NextRequest,
@@ -35,9 +37,16 @@ export async function GET(
   });
 
   for (const [i, file] of files.entries()) {
-    const buffer = file.url.startsWith("http")
-      ? Buffer.from(await (await fetch(file.url)).arrayBuffer())
-      : await fs.readFile(path.join(process.cwd(), "public", file.url));
+    let object;
+    try {
+      object = await r2.send(
+        new GetObjectCommand({ Bucket: R2_BUCKET, Key: uploadUrlToR2Key(file.url) })
+      );
+    } catch (err) {
+      if (err instanceof NoSuchKey) continue;
+      throw err;
+    }
+    const buffer = Buffer.from(await object.Body!.transformToByteArray());
     archive.append(buffer, { name: file.name ?? `${i + 1}${path.extname(file.url)}` });
   }
 

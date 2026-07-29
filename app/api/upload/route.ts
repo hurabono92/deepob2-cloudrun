@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import path from "path";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
+import { r2, R2_BUCKET } from "@/lib/r2";
 import { isAllowedAttachment } from "@/lib/files";
-import { uploadBuffer } from "@/lib/storage";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE = 20 * 1024 * 1024; // 20MB — 카메라/스캔 원본 사진도 올릴 수 있도록 여유 있게 설정
 
-// Cloud Run 컨테이너는 재시작/스케일링 시 로컬 디스크가 휘발되므로
-// Google Cloud Storage 버킷에 저장하고 공개 URL을 반환한다.
+// 서버에 영구 로컬 디스크를 두지 않고 R2(S3 호환 API)에 저장한다.
+// 공개 URL은 항상 `/uploads/<key>` 형태로 유지하고, app/uploads/[...path]/route.ts가
+// 그 경로로 들어온 요청을 R2에서 읽어 그대로 서빙한다.
 export async function POST(request: NextRequest) {
   const formData = await request.formData();
   const file = formData.get("file");
@@ -40,11 +42,19 @@ export async function POST(request: NextRequest) {
 
   const ext = path.extname(file.name) || "";
   const filename = `${randomUUID()}${ext}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
-  const url = await uploadBuffer(filename, buffer, file.type || "application/octet-stream");
+
+  const buffer = await file.arrayBuffer();
+  await r2.send(
+    new PutObjectCommand({
+      Bucket: R2_BUCKET,
+      Key: filename,
+      Body: new Uint8Array(buffer),
+      ContentType: file.type || "application/octet-stream",
+    })
+  );
 
   return NextResponse.json(
-    { url, originalName: file.name },
+    { url: `/uploads/${filename}`, originalName: file.name },
     { status: 201 }
   );
 }
