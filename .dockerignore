@@ -8,7 +8,8 @@ README.md
 AGENTS.md
 CLAUDE.md
 DEPLOY.md
-public/uploads
+public/uploads/*
+!public/uploads/seed-*.jpg
 prisma/dev.db
 prisma/migrations/dev.db
 app/generated

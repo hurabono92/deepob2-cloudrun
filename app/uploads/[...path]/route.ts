@@ -28,8 +28,8 @@ export async function GET(
       return new NextResponse(new Uint8Array(buffer), {
         headers: { "content-type": contentType, "cache-control": "public, max-age=31536000, immutable" },
       });
-    } catch (e) {
-      console.error("seed static read failed", nodePath.join(process.cwd(), "public", "uploads", key), e);
+    } catch {
+      // 파일이 없으면 아래 R2 조회로 계속 진행 (혹시 실제로 업로드된 적 있으면 거기서 찾음)
     }
   }
 
