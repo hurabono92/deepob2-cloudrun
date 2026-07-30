@@ -15,6 +15,13 @@ const links = [
     label: "국세청",
     sub: "National Tax Service",
   },
+  {
+    href: "https://www.seoul.go.kr",
+    src: "/logos/seoul.svg",
+    alt: "서울특별시청",
+    label: "서울특별시청",
+    sub: "Seoul Metropolitan Government",
+  },
 ];
 
 export default function ExternalLinksColumn() {
