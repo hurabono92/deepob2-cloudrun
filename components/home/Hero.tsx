@@ -47,9 +47,17 @@ export default function Hero({
             src={slide.imageUrl}
             alt=""
             fill
+            aria-hidden="true"
+            sizes="100vw"
+            className="scale-110 object-cover blur-2xl"
+          />
+          <Image
+            src={slide.imageUrl}
+            alt=""
+            fill
             priority={i === 0}
             sizes="100vw"
-            className="object-cover"
+            className="object-contain"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45" />
         </div>
