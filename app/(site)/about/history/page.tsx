@@ -4,6 +4,8 @@ import SectionSidebar from "@/components/layout/SectionSidebar";
 import { navGroups } from "@/lib/nav-config";
 import { getHistoryEntries, parseHistoryLines } from "@/lib/history";
 
+export const dynamic = "force-dynamic";
+
 const aboutGroup = navGroups.find((g) => g.label === "법인소개")!;
 
 export default async function HistoryPage() {
