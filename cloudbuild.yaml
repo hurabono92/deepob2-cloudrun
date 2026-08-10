@@ -14,9 +14,9 @@ steps:
       - "-c"
       - |
         docker build \
-          --build-arg DATABASE_URL="$$DATABASE_URL" \
-          --build-arg DATABASE_AUTH_TOKEN="$$DATABASE_AUTH_TOKEN" \
-          --build-arg SESSION_SECRET="$$SESSION_SECRET" \
+          --build-arg DATABASE_URL="dummy-db-url" \
+          --build-arg DATABASE_AUTH_TOKEN="dummy-token" \
+          --build-arg SESSION_SECRET="dummy-secret" \
           -t "${_IMAGE}" .
     secretEnv: ["DATABASE_URL", "DATABASE_AUTH_TOKEN", "SESSION_SECRET"]
 
