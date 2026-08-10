@@ -1,7 +1,7 @@
 import Breadcrumb from "@/components/layout/Breadcrumb";
 import SectionSidebar from "@/components/layout/SectionSidebar";
 import { navGroups } from "@/lib/nav-config";
-import { getSiteText } from "@/lib/site-texts";
+import { getSiteTextCached } from "@/lib/site-texts";
 import {
   LOCATION_ADDRESS_KEY,
   LOCATION_ADDRESS_DEFAULT,
@@ -19,11 +19,11 @@ const aboutGroup = navGroups.find((g) => g.label === "법인소개")!;
 
 export default async function LocationPage() {
   const [address, phone, fax, email, mapQuery] = await Promise.all([
-    getSiteText(LOCATION_ADDRESS_KEY),
-    getSiteText(LOCATION_PHONE_KEY),
-    getSiteText(LOCATION_FAX_KEY),
-    getSiteText(LOCATION_EMAIL_KEY),
-    getSiteText(LOCATION_MAP_QUERY_KEY),
+    getSiteTextCached(LOCATION_ADDRESS_KEY),
+    getSiteTextCached(LOCATION_PHONE_KEY),
+    getSiteTextCached(LOCATION_FAX_KEY),
+    getSiteTextCached(LOCATION_EMAIL_KEY),
+    getSiteTextCached(LOCATION_MAP_QUERY_KEY),
   ]);
 
   const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(
