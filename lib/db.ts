@@ -6,8 +6,8 @@ const globalForPrisma = globalThis as unknown as {
   prisma: any;
 };
 
-// 빌드 타임인지 확인 (DATABASE_URL이 환경변수에 없음)
-const isBuildTime = !process.env.DATABASE_URL;
+// 빌드 타임인지 확인 (DATABASE_URL이 없고 프로덕션 모드가 아님)
+const isBuildTime = !process.env.DATABASE_URL && process.env.NODE_ENV !== "production";
 
 // 빌드 타임용 가짜 Prisma 클라이언트
 const mockPrisma = new Proxy(
