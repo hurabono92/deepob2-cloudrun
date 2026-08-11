@@ -9,16 +9,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# 일부 페이지(예: /about/history)가 빌드 시점에 DB를 조회해 정적으로 굳어지므로
-# 빌드 중에도 실제 DB(Turso) 연결 정보가 필요하다. Cloud Build 실행 시
-# --build-arg 로 전달한다.
-ARG DATABASE_URL
-ARG DATABASE_AUTH_TOKEN
-ARG SESSION_SECRET
-ENV DATABASE_URL=$DATABASE_URL
-ENV DATABASE_AUTH_TOKEN=$DATABASE_AUTH_TOKEN
-ENV SESSION_SECRET=$SESSION_SECRET
-
 RUN npx prisma generate
 RUN npm run build
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { BoardType } from "@/lib/posts";
 import { formatShortDate } from "@/lib/dates";
 import DeletePostButton from "@/components/admin/DeletePostButton";
+import { Post } from "@/app/generated/prisma/client";
 
 export default async function AdminBusinessNewsPage() {
   const posts = await prisma.post.findMany({
@@ -40,7 +41,7 @@ export default async function AdminBusinessNewsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-surface">
-              {posts.map((post) => (
+              {posts.map((post: Post) => (
                 <tr key={post.id}>
                   <td className="max-w-md truncate px-4 py-3 text-ink">
                     {post.title}

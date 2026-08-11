@@ -16,6 +16,9 @@ export type PostInput = {
 // 홈페이지에서만 쓰는 함수라, 결과 자체를 60초간 캐싱해 매 요청마다 DB를 왕복하지 않게 한다.
 export const getLatestByBoard = unstable_cache(
   async (board: BoardType, limit: number) => {
+    if (!process.env.DATABASE_URL) {
+      return [];
+    }
     return prisma.post.findMany({
       where: { board, published: true },
       orderBy: { createdAt: "desc" },
@@ -34,6 +37,9 @@ export async function getPostsByBoard(
     q,
   }: { page?: number; limit?: number; q?: string } = {}
 ) {
+  if (!process.env.DATABASE_URL) {
+    return { posts: [], total: 0, totalPages: 1 };
+  }
   const where = {
     board,
     published: true,
@@ -52,6 +58,9 @@ export async function getPostsByBoard(
 }
 
 export async function getPostById(id: number) {
+  if (!process.env.DATABASE_URL) {
+    return null;
+  }
   return prisma.post.findUnique({ where: { id } });
 }
 

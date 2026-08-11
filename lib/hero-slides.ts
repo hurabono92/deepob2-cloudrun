@@ -2,6 +2,9 @@ import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/db";
 
 export async function getHeroSlides() {
+  if (!process.env.DATABASE_URL) {
+    return [];
+  }
   return prisma.heroSlide.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] });
 }
 

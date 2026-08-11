@@ -1,12 +1,18 @@
 import { prisma } from "@/lib/db";
 
 export async function getHistoryEntries() {
+  if (!process.env.DATABASE_URL) {
+    return [];
+  }
   return prisma.historyEntry.findMany({
     orderBy: [{ order: "asc" }, { id: "asc" }],
   });
 }
 
 export async function getHistoryEntryById(id: number) {
+  if (!process.env.DATABASE_URL) {
+    return null;
+  }
   return prisma.historyEntry.findUnique({ where: { id } });
 }
 

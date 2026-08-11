@@ -2,6 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { boardMeta, BoardType } from "@/lib/posts";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminDashboardPage() {
   const counts = await Promise.all(
     (Object.keys(boardMeta) as BoardType[]).map(async (board) => ({

@@ -3,6 +3,7 @@ import Breadcrumb from "@/components/layout/Breadcrumb";
 import SectionSidebar from "@/components/layout/SectionSidebar";
 import { navGroups } from "@/lib/nav-config";
 import { getHistoryEntries, parseHistoryLines } from "@/lib/history";
+import { HistoryEntry } from "@/app/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,7 @@ export default async function HistoryPage() {
                 <p className="text-sm text-ink/50">등록된 연혁이 없습니다.</p>
               ) : (
                 <ol className="relative border-l-2 border-surface pl-8">
-                  {entries.map((entry) => (
+                  {entries.map((entry: HistoryEntry) => (
                     <li key={entry.id} className="relative pb-10 last:pb-0">
                       <span className="absolute -left-[41px] top-1 h-4 w-4 rounded-full border-4 border-primary bg-white" />
                       <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">

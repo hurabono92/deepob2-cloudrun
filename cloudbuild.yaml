@@ -13,11 +13,7 @@ steps:
     args:
       - "-c"
       - |
-        docker build \
-          --build-arg DATABASE_URL="libsql://dummy" \
-          --build-arg DATABASE_AUTH_TOKEN="dummy-token" \
-          --build-arg SESSION_SECRET="dummy-secret" \
-          -t "${_IMAGE}" .
+        docker build -t "${_IMAGE}" .
     secretEnv: ["DATABASE_URL", "DATABASE_AUTH_TOKEN", "SESSION_SECRET"]
 
 images:
