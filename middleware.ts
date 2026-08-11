@@ -6,6 +6,7 @@ export async function middleware(request: NextRequest) {
 
   // Public: login page itself, and read-only (GET) post/board/hero-slide/site-image/site-text access.
   if (pathname === "/admin/login") return NextResponse.next();
+  if (pathname.startsWith("/uploads")) return NextResponse.next();
   if (
     (pathname.startsWith("/api/posts") ||
       pathname.startsWith("/api/hero-slides") ||
