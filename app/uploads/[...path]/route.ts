@@ -1,16 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3";
 import { r2, R2_BUCKET } from "@/lib/r2";
 import fs from "fs/promises";
 import nodePath from "path";
 
-// public/uploads의 로컬 파일 서빙을 대신한다 — 업로드 라우트가 R2에 저장한 파일을
-// 같은 `/uploads/<key>` 경로로 그대로 내려준다.
-//
-// 예외: seed-*.jpg는 R2 객체가 아니라 저장소에 커밋된 정적 플레이스홀더라서,
-// 이 동적 라우트가 public/의 같은 이름 파일보다 먼저 매칭돼버리는 경우
-// (self-hosted Next.js standalone 서버에서 확인됨, Vercel과 다름) 여기서
-// 직접 로컬 파일을 읽어 내려준다.
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
@@ -29,7 +22,6 @@ export async function GET(
         headers: { "content-type": contentType, "cache-control": "public, max-age=31536000, immutable" },
       });
     } catch {
-      // 파일이 없으면 아래 R2 조회로 계속 진행 (혹시 실제로 업로드된 적 있으면 거기서 찾음)
     }
   }
 
@@ -37,6 +29,11 @@ export async function GET(
   try {
     object = await r2.send(new GetObjectCommand({ Bucket: R2_BUCKET, Key: key }));
   } catch (err) {
+    console.error("R2 Error Details:", {
+      message: err instanceof Error ? err.message : "Unknown error",
+      bucket: R2_BUCKET,
+      key: key,
+    });
     if (err instanceof NoSuchKey) {
       return NextResponse.json({ error: "not found" }, { status: 404 });
     }
