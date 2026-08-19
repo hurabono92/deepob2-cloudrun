@@ -37,6 +37,9 @@ yarn-error.log*
 access_key.txt
 secret_key.txt
 
+# 배포용 환경변수 (관리자 계정 해시 포함) — 로컬에만 둔다
+deploy-env.yaml
+
 # vercel
 .vercel
 

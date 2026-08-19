@@ -1,229 +1,303 @@
 # deepob2 — Google Cloud Run 배포 가이드
 
-이 문서는 deepob2(사단법인 깊은순종 홈페이지)를 Vercel에서 Google Cloud Run으로
-옮기기 위한 단계별 가이드입니다. 순서대로 따라 하면 됩니다.
+사단법인 깊은순종 홈페이지(deepob2)의 Cloud Run 배포 문서입니다.
 
-- DB: SQLite 스키마 그대로, 파일 저장소만 [Turso](https://turso.tech)(무료 티어)로 교체
-- 업로드 이미지: Google Cloud Storage 버킷(무료 티어 5GB)
-- 컨테이너 실행: Google Cloud Run(무료 티어)
+- **DB**: [Turso](https://turso.tech) (libSQL, SQLite 스키마 그대로)
+- **업로드 파일**: [Cloudflare R2](https://developers.cloudflare.com/r2/) 버킷 `deepob-uploads`
+- **컨테이너 실행**: Google Cloud Run
 
-월 비용은 방문자가 아주 많아지지 않는 한 **$0**으로 유지됩니다.
+## 현재 배포 좌표
+
+| 항목 | 값 |
+|---|---|
+| GCP 프로젝트 | `test-eenttn` (프로젝트 번호 `588712501229`) |
+| Cloud Run 서비스 | `deepob2` |
+| 리전 | `asia-northeast3` |
+| URL | https://deepob2-588712501229.asia-northeast3.run.app |
+| 이미지 | `asia-northeast3-docker.pkg.dev/test-eenttn/deepob2/app` |
+| R2 버킷 | `deepob-uploads` |
+| Turso DB | `deepob-db-hurabono92.aws-ap-northeast-1` |
+
+> 프로젝트 이름이 `test`라서 헷갈리지만 이게 운영 프로젝트입니다.
+> `gcloud config set project test-eenttn` 으로 맞춰두세요.
+
+> `deepob.or.kr` 도메인은 현재 **Vercel**에 연결되어 있고 Cloud Run에는 매핑되어
+> 있지 않습니다. 따라서 아래 재배포 작업은 실서비스 도메인에 영향을 주지 않습니다.
 
 ---
 
-## 0. 준비물
+## ⚠️ 먼저 읽으세요 — 값이 조용히 깨지는 함정 3가지
 
-- Google 계정 (Gmail 등)
-- [Google Cloud 콘솔](https://console.cloud.google.com)에서 프로젝트 생성 + 결제 계정 연결
-  (무료 티어 한도 내에서는 청구되지 않지만, 카드 등록 자체는 필요합니다)
+PowerShell + gcloud 조합에서 **에러 없이** 값이 오염됩니다. 2026년 8월에 이 셋이
+동시에 터져 11일간 사이트 절반이 죽어 있었습니다. 원인을 코드에서 찾다가 시간을
+버리지 않도록 반드시 확인하세요.
 
----
-
-## 1. gcloud CLI 설치 (Windows)
-
-PowerShell에서:
+### 1. `--set-env-vars` 를 공백으로 구분하면 변수가 유실된다
 
 ```powershell
-# 설치 프로그램 다운로드 후 실행 (안내에 따라 진행)
+# 절대 이렇게 하지 마세요 (공백 구분)
+--set-env-vars="A=1 B=2 C=3"
+```
+→ `A` 의 값이 리터럴 `"1 B=2 C=3"` 이 되고 `B`, `C` 는 **아예 설정되지 않습니다.**
+gcloud 는 경고조차 하지 않습니다.
+
+**해결**: 이 저장소의 `deploy-env.yaml` 을 `--env-vars-file` 로 넘기세요.
+실수가 구조적으로 불가능해집니다. (`deploy-env.yaml` 은 관리자 해시를 담고 있어
+gitignore 되어 있습니다. 없으면 아래 형식으로 새로 만드세요.)
+
+```yaml
+R2_ACCOUNT_ID: "..."
+R2_BUCKET_NAME: "deepob-uploads"
+ADMIN_USERNAME: "..."
+ADMIN_PASSWORD_HASH_B64: "..."
+```
+
+### 2. `echo "값" | gcloud secrets ... --data-file=-` 는 끝에 CRLF를 붙인다
+
+PowerShell 파이프가 개행을 추가해 시크릿 값이 `값\r\n` 이 됩니다. JWT·URL·API 키에
+치명적입니다.
+
+### 3. `>` / `Out-File` 로 만든 파일은 앞에 UTF-8 BOM이 붙는다
+
+BOM(`EF BB BF`)이 R2 서명 키에 붙으면 `AccessDenied` 가 나는데, 원인이 키 자체로
+보여서 엉뚱한 곳을 파게 됩니다.
+
+### 시크릿을 깨끗하게 넣는 방법
+
+```powershell
+$utf8NoBom = New-Object Text.UTF8Encoding($false)
+$tmp = "$env:TEMP\secret.txt"
+[IO.File]::WriteAllText($tmp, "여기에-실제-값", $utf8NoBom)   # BOM 없음, 개행 없음
+gcloud secrets versions add <시크릿이름> --data-file="$tmp" --project test-eenttn
+Remove-Item $tmp -Force
+```
+
+### 검증은 눈이 아니라 바이트 수로
+
+BOM/CRLF는 눈에 보이지 않습니다. **기대 길이와 정확히 일치하는지** 확인하세요.
+
+```powershell
+$t = "$env:TEMP\check.bin"
+gcloud secrets versions access latest --secret=<이름> --project test-eenttn --out-file=$t
+([IO.File]::ReadAllBytes($t)).Length    # 기대 길이와 같아야 함
+Remove-Item $t -Force
+```
+
+기대 길이 참고표:
+
+| 시크릿 | 정상 바이트 수 |
+|---|---|
+| `deepob2-database-url` | 57 |
+| `deepob2-database-auth-token` | 371 (JWT, 발급마다 다름) |
+| `deepob2-session-secret` | 44 |
+| `deepob2-r2-access-key-id` | 32 |
+| `deepob2-r2-secret-access-key` | 64 |
+
+---
+
+## ⚠️ Turso 토큰은 만료 없이 발급하세요
+
+Turso 토큰이 **24시간 만료**로 발급되면 하루 뒤 DB를 쓰는 모든 페이지가 500이
+됩니다. 배포는 성공하고 정적 페이지는 정상이라 알아채기 어렵습니다.
+
+**증상**: Cloud Run 로그에
+`Error [DriverAdapterError]: SERVER_ERROR: Server returned HTTP status 401`
+
+```bash
+turso db tokens create deepob-db --expiration none
+```
+
+토큰은 JWT라서 **만료일을 직접 읽어 확인할 수 있습니다**:
+
+```powershell
+$payload = $token.Split('.')[1].Replace('-','+').Replace('_','/')
+while ($payload.Length % 4) { $payload += '=' }
+$claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
+[DateTimeOffset]::FromUnixTimeSeconds($claims.exp).UtcDateTime   # 만료 시각
+```
+
+`exp - iat == 86400` 이면 24시간 토큰이라는 뜻이니 다시 발급하세요.
+
+---
+
+## 재배포 (평소 작업)
+
+코드를 수정한 뒤 배포하는 절차입니다.
+
+### 1. 이미지 빌드
+
+```powershell
+$IMAGE = "asia-northeast3-docker.pkg.dev/test-eenttn/deepob2/app"
+gcloud builds submit --config cloudbuild.yaml --substitutions=_IMAGE=$IMAGE --project test-eenttn
+```
+
+약 3분 걸립니다. `cloudbuild.yaml` 이 Secret Manager 값을 로그에 노출하지 않고
+빌드에 주입합니다.
+
+### 2. Cloud Run 배포
+
+```powershell
+$SECRETS = "DATABASE_URL=deepob2-database-url:latest," +
+           "DATABASE_AUTH_TOKEN=deepob2-database-auth-token:latest," +
+           "SESSION_SECRET=deepob2-session-secret:latest," +
+           "R2_ACCESS_KEY_ID=deepob2-r2-access-key-id:latest," +
+           "R2_SECRET_ACCESS_KEY=deepob2-r2-secret-access-key:latest"
+
+gcloud run deploy deepob2 `
+  --image $IMAGE `
+  --region asia-northeast3 `
+  --project test-eenttn `
+  --allow-unauthenticated `
+  --env-vars-file deploy-env.yaml `
+  --set-secrets $SECRETS
+```
+
+시크릿만 바꿨을 때는 **1단계를 건너뛰고 2단계만** 실행하면 됩니다 (재빌드 불필요).
+
+### 3. 배포 검증
+
+정적 페이지만 보면 안 됩니다. **DB 페이지와 이미지를 따로** 확인하세요.
+
+```powershell
+$base = "https://deepob2-588712501229.asia-northeast3.run.app"
+
+# 정적 페이지 (DB 불필요)
+foreach ($p in @("/","/admin/login")) {
+  try { $r = Invoke-WebRequest "$base$p" -UseBasicParsing; Write-Output "$p -> $($r.StatusCode)" }
+  catch { Write-Output "$p -> $($_.Exception.Response.StatusCode.value__)" }
+}
+
+# DB 페이지 — 500 이면 Turso 토큰 만료를 의심
+foreach ($p in @("/news/album","/news/notice","/about/history")) {
+  try { $r = Invoke-WebRequest "$base$p" -UseBasicParsing; Write-Output "$p -> $($r.StatusCode)" }
+  catch { Write-Output "$p -> $($_.Exception.Response.StatusCode.value__)" }
+}
+
+# R2 이미지 — 없는 키가 404 면 인증 정상, 500 이면 R2 키 문제
+try { Invoke-WebRequest "$base/uploads/__nope.jpg" -UseBasicParsing | Out-Null }
+catch { Write-Output "없는 키 -> $($_.Exception.Response.StatusCode.value__) (404 기대)" }
+```
+
+### 4. 에러 로그 확인
+
+```powershell
+$f = 'resource.type="cloud_run_revision" AND resource.labels.service_name="deepob2" AND severity>=ERROR'
+gcloud logging read $f --project test-eenttn --limit 20 --format=json --freshness=10m |
+  ConvertFrom-Json | ForEach-Object { $_.textPayload }
+```
+
+---
+
+## 문제 진단 요약표
+
+| 증상 | 원인 | 조치 |
+|---|---|---|
+| DB 페이지 500, 로그에 `HTTP status 401` | Turso 토큰 만료 | 만료 없이 재발급 후 시크릿 갱신 + 재배포 |
+| 이미지 500, 로그에 `AccessDenied` | R2 키가 틀렸거나 BOM 오염 | 키 확인 후 BOM 없이 시크릿 재등록 |
+| 관리자 로그인 실패 | `ADMIN_*` 환경변수 유실 | `--env-vars-file` 로 재배포 |
+| 이미지가 next/image 에서 깨짐 | `next.config.ts` 의 `remotePatterns` 에 호스트 누락 | `*.run.app` 항목 확인 |
+
+R2 키가 유효한지 로컬에서 바로 확인하려면:
+
+```powershell
+node -e "const {S3Client,ListObjectsV2Command}=require('@aws-sdk/client-s3');(async()=>{const c=new S3Client({region:'auto',endpoint:`https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,credentials:{accessKeyId:process.env.R2_ACCESS_KEY_ID,secretAccessKey:process.env.R2_SECRET_ACCESS_KEY}});try{const r=await c.send(new ListObjectsV2Command({Bucket:process.env.R2_BUCKET_NAME,MaxKeys:3}));console.log('성공, 객체',r.KeyCount)}catch(e){console.log('실패',e.name,e.message)}})()"
+```
+
+---
+
+## 최초 구축 (이미 완료된 단계 — 참고용)
+
+새 환경을 처음부터 만들 때만 필요합니다.
+
+### gcloud CLI 설치 및 로그인
+
+```powershell
 (New-Object Net.WebClient).DownloadFile("https://dl.google.com/dl/cloudsdk/channels/rapid/GoogleCloudSDKInstaller.exe", "$env:Temp\GoogleCloudSDKInstaller.exe")
 & "$env:Temp\GoogleCloudSDKInstaller.exe"
 ```
 
-설치가 끝나면 새 터미널을 열고 확인합니다.
-
-```powershell
-gcloud version
-```
-
-## 2. 로그인 및 프로젝트 설정
-
 ```powershell
 gcloud auth login
-gcloud projects create deepob2-site --name "deepob2"
-gcloud config set project deepob2-site
+gcloud config set project test-eenttn
 gcloud auth application-default login
 ```
 
-이미 만들어 둔 프로젝트가 있다면 `projects create`는 건너뛰고 `config set project <기존-프로젝트-ID>`만 실행하세요.
-
-## 3. 필요한 API 활성화
+### 필요한 API 활성화
 
 ```powershell
-gcloud services enable `
-  run.googleapis.com `
-  cloudbuild.googleapis.com `
-  artifactregistry.googleapis.com `
-  storage.googleapis.com `
-  secretmanager.googleapis.com
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com `
+  artifactregistry.googleapis.com secretmanager.googleapis.com
 ```
 
----
+### Artifact Registry 저장소
 
-## 4. Turso(DB) 준비
+```powershell
+gcloud artifacts repositories create deepob2 --repository-format=docker --location=asia-northeast3
+```
 
-Git Bash에서:
+### Turso DB 준비
 
 ```bash
 curl -sSfL https://get.tur.so/install.sh | bash
 turso auth login
-turso db create deepob2 --location nrt   # nrt = 도쿄, 한국에서 가장 가까운 리전
-turso db show deepob2 --url              # → DATABASE_URL 값
-turso db tokens create deepob2           # → DATABASE_AUTH_TOKEN 값
+turso db create deepob-db --location nrt        # nrt = 도쿄
+turso db show deepob-db --url                   # → DATABASE_URL
+turso db tokens create deepob-db --expiration none   # → DATABASE_AUTH_TOKEN
 ```
 
-두 값을 잠시 메모해 둡니다 (다음 단계에서 바로 사용).
-
-### 마이그레이션 적용
-
-로컬 `deepob2` 폴더에서:
+마이그레이션 적용:
 
 ```bash
-DATABASE_URL="libsql://<위에서-받은-url>" \
-DATABASE_AUTH_TOKEN="<위에서-받은-token>" \
-npx prisma migrate deploy
+DATABASE_URL="libsql://..." DATABASE_AUTH_TOKEN="..." npx prisma migrate deploy
 ```
 
-### (선택) 초기 데이터 시드
+### 관리자 로그인 값
 
 ```bash
-DATABASE_URL="libsql://..." DATABASE_AUTH_TOKEN="..." npx tsx prisma/seed.ts
-```
-
-> 참고: 시드 스크립트의 앨범 게시판 항목은 예전에 로컬 `public/uploads`에
-> 실제로 올라와 있던 파일명(UUID)을 그대로 참조합니다. 새 환경에서는 그
-> 파일들이 없으므로 앨범 썸네일은 깨져 보일 수 있습니다 — 필요하면 관리자
-> 페이지에서 사진을 다시 올려 교체하면 됩니다.
-
----
-
-## 5. 관리자 로그인 값 준비
-
-```bash
-# 랜덤 시크릿
+# SESSION_SECRET (44자 base64)
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-# → SESSION_SECRET 값
 
-# 관리자 비밀번호 해시 (원하는 비밀번호로 교체)
-cd deepob2
-node -e "require('bcryptjs').hash('원하는비밀번호', 10).then(h => console.log(Buffer.from(h).toString('base64')))"
-# → ADMIN_PASSWORD_HASH_B64 값
+# ADMIN_PASSWORD_HASH_B64
+node -e "require('bcryptjs').hash('원하는비밀번호',10).then(h=>console.log(Buffer.from(h).toString('base64')))"
 ```
 
-`ADMIN_USERNAME`은 원하는 아이디 문자열을 그대로 사용하면 됩니다.
+### Cloudflare R2 버킷
 
----
+Cloudflare 대시보드 → R2 → 버킷 생성 → API 토큰 발급으로
+`R2_ACCOUNT_ID`(32자), `R2_ACCESS_KEY_ID`(32자), `R2_SECRET_ACCESS_KEY`(64자)를 얻습니다.
 
-## 6. Google Cloud Storage 버킷 (업로드 이미지)
+### Secret Manager 등록
 
-```powershell
-gcloud storage buckets create gs://deepob2-uploads `
-  --location=asia-northeast3 `
-  --uniform-bucket-level-access
+위 "시크릿을 깨끗하게 넣는 방법"을 따라 5개를 등록합니다
+(`create` 는 최초 1회, 이후는 `versions add`):
 
-# 버킷을 공개 읽기로 (업로드된 사진을 웹에서 바로 보여주기 위함)
-gcloud storage buckets add-iam-policy-binding gs://deepob2-uploads `
-  --member=allUsers --role=roles/storage.objectViewer
+```
+deepob2-database-url
+deepob2-database-auth-token
+deepob2-session-secret
+deepob2-r2-access-key-id
+deepob2-r2-secret-access-key
 ```
 
-> 조직 정책에 "공개 액세스 방지(Public access prevention)"가 걸려 있으면
-> 위 명령이 거부됩니다. 개인 Google 계정으로 만든 프로젝트라면 보통 문제
-> 없습니다.
-
-버킷 이름(`deepob2-uploads`)은 전역적으로 고유해야 하므로 이미 사용 중이면
-다른 이름으로 바꾸세요.
-
----
-
-## 7. Secret Manager에 비밀값 등록
+Cloud Build 와 Cloud Run 이 읽을 수 있도록 권한을 부여합니다:
 
 ```powershell
-echo "libsql://<url>" | gcloud secrets create deepob2-database-url --data-file=-
-echo "<turso-token>" | gcloud secrets create deepob2-database-auth-token --data-file=-
-echo "<session-secret>" | gcloud secrets create deepob2-session-secret --data-file=-
-```
-
-Cloud Build와 Cloud Run이 이 시크릿을 읽을 수 있도록 권한을 부여합니다
-(`PROJECT_NUMBER`는 `gcloud projects describe deepob2-site --format="value(projectNumber)"`로 확인):
-
-```powershell
-$PN = gcloud projects describe deepob2-site --format="value(projectNumber)"
-
-foreach ($secret in "deepob2-database-url","deepob2-database-auth-token","deepob2-session-secret") {
-  gcloud secrets add-iam-policy-binding $secret `
-    --member="serviceAccount:$PN@cloudbuild.gserviceaccount.com" `
-    --role="roles/secretmanager.secretAccessor"
-  gcloud secrets add-iam-policy-binding $secret `
-    --member="serviceAccount:$PN-compute@developer.gserviceaccount.com" `
-    --role="roles/secretmanager.secretAccessor"
+$PN = gcloud projects describe test-eenttn --format="value(projectNumber)"
+foreach ($s in "deepob2-database-url","deepob2-database-auth-token","deepob2-session-secret","deepob2-r2-access-key-id","deepob2-r2-secret-access-key") {
+  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$PN@cloudbuild.gserviceaccount.com" --role="roles/secretmanager.secretAccessor" --project test-eenttn
+  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$PN-compute@developer.gserviceaccount.com" --role="roles/secretmanager.secretAccessor" --project test-eenttn
 }
 ```
 
-Cloud Run이 버킷에 업로드할 수 있도록 권한도 부여합니다:
-
-```powershell
-gcloud storage buckets add-iam-policy-binding gs://deepob2-uploads `
-  --member="serviceAccount:$PN-compute@developer.gserviceaccount.com" `
-  --role=roles/storage.objectAdmin
-```
-
 ---
 
-## 8. Artifact Registry 저장소 생성
+## (선택) 커스텀 도메인 연결
+
+`deepob.or.kr` 을 Vercel에서 Cloud Run으로 옮기려면:
 
 ```powershell
-gcloud artifacts repositories create deepob2 `
-  --repository-format=docker `
-  --location=asia-northeast3
+gcloud run domain-mappings create --service deepob2 --domain www.deepob.or.kr --region asia-northeast3 --project test-eenttn
 ```
 
----
-
-## 9. 이미지 빌드 (Cloud Build)
-
-`deepob2` 폴더 루트에서:
-
-```powershell
-$IMAGE = "asia-northeast3-docker.pkg.dev/deepob2-site/deepob2/app"
-
-gcloud builds submit --config cloudbuild.yaml --substitutions=_IMAGE=$IMAGE
-```
-
-이 저장소에는 이미 `cloudbuild.yaml`이 포함되어 있어 Secret Manager의
-값을 안전하게 빌드에 주입합니다 (로그에 노출되지 않음).
-
----
-
-## 10. Cloud Run 배포
-
-```powershell
-gcloud run deploy deepob2 `
-  --image $IMAGE `
-  --region asia-northeast3 `
-  --allow-unauthenticated `
-  --set-env-vars="GCS_BUCKET_NAME=deepob2-uploads,ADMIN_USERNAME=admin,ADMIN_PASSWORD_HASH_B64=<5단계에서-만든-값>" `
-  --set-secrets="DATABASE_URL=deepob2-database-url:latest,DATABASE_AUTH_TOKEN=deepob2-database-auth-token:latest,SESSION_SECRET=deepob2-session-secret:latest"
-```
-
-배포가 끝나면 `https://deepob2-xxxxx-an.a.run.app` 형태의 URL이 출력됩니다.
-접속해서 확인하세요.
-
----
-
-## 11. 이후 재배포
-
-코드를 수정한 뒤에는 9번, 10번 명령을 다시 실행하면 됩니다. 정적으로 굳는
-페이지(예: `/about/history`)는 이 재배포 시점의 DB 내용을 기준으로
-다시 생성됩니다.
-
----
-
-## 12. (선택) 커스텀 도메인 연결
-
-기존에 쓰던 도메인(예: `www.deepob.or.kr`)을 그대로 쓰려면:
-
-```powershell
-gcloud run domain-mappings create --service deepob2 --domain www.deepob.or.kr --region asia-northeast3
-```
-
-안내에 따라 DNS에 CNAME/A 레코드를 추가하면 됩니다. 이 단계를 밟기 전까지는
-Vercel의 기존 사이트가 도메인을 그대로 서비스하니 안전합니다.
+안내에 따라 DNS 레코드를 추가합니다. **옮기기 전에 위 "배포 검증"을 통과했는지
+반드시 확인하세요** — DB 페이지 500 상태로 도메인을 옮기면 실서비스가 깨집니다.
