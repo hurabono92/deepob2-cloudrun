@@ -22,6 +22,7 @@ export async function GET(
         headers: { "content-type": contentType, "cache-control": "public, max-age=31536000, immutable" },
       });
     } catch {
+      // 로컬 시드 파일이 없으면 R2에서 찾는다
     }
   }
 

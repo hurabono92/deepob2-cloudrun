@@ -33,6 +33,10 @@ yarn-error.log*
 # env files (can opt-in for committing if needed)
 .env*
 
+# 자격증명 메모 파일 (R2 키 등) — 절대 커밋하지 않는다
+access_key.txt
+secret_key.txt
+
 # vercel
 .vercel
 
