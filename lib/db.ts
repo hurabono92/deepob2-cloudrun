@@ -6,20 +6,20 @@ const globalForPrisma = globalThis as unknown as {
   prisma: any;
 };
 
-// 빌드 타임인지 확인 (DATABASE_URL이 없거나 더미인 경우)
-const isBuildTime = !process.env.DATABASE_URL || process.env.DATABASE_URL === "dummy";
+// 鍮뚮뱶 ??꾩씤吏 ?뺤씤 (DATABASE_URL???녾굅???붾???寃쎌슦)
+const isBuildTime = !(process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL) || (process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL) === "dummy";
 
-// 빌드 타임용 가짜 Prisma 클라이언트
+// 鍮뚮뱶 ??꾩슜 媛吏?Prisma ?대씪?댁뼵??
 const mockPrisma = new Proxy(
   {},
   {
     get: (target, prop) => {
-      // 모델 이름(post, user 등)에 접근할 때 재귀적으로 Proxy 반환
+      // 紐⑤뜽 ?대쫫(post, user ?????묎렐?????ш??곸쑝濡?Proxy 諛섑솚
       return new Proxy(
         {},
         {
           get: (model, method) => {
-            // findMany, count 등의 메소드 호출 시 가짜 결과 반환
+            // findMany, count ?깆쓽 硫붿냼???몄텧 ??媛吏?寃곌낵 諛섑솚
             return (...args: any[]) => {
               if (method === "count") return 0;
               return [];
@@ -34,8 +34,8 @@ const mockPrisma = new Proxy(
 const prismaConfig = !isBuildTime
   ? {
       adapter: new PrismaLibSql({
-        url: process.env.DATABASE_URL!,
-        authToken: process.env.DATABASE_AUTH_TOKEN!,
+        url: (process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL)!,
+        authToken: (process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN)!,
       }),
     }
   : { accelerateUrl: "dummy" };
