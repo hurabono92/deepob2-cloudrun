@@ -1,7 +1,10 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import Image from "next/image";
 import { getHistoryEntries } from "@/lib/history";
 import DeleteHistoryEntryButton from "@/components/admin/DeleteHistoryEntryButton";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export default async function AdminHistoryPage() {
   const entries = await getHistoryEntries();
@@ -17,6 +20,7 @@ export default async function AdminHistoryPage() {
           + 연혁 추가
         </Link>
       </div>
+
       <p className="mb-6 text-sm text-ink/50">
         법인소개 &gt; 법인연혁 페이지에 표시되는 연도별 내용과 사진을 관리합니다.
         내용은 줄바꿈으로 구분되어 목록으로 표시됩니다.
@@ -43,6 +47,7 @@ export default async function AdminHistoryPage() {
                   />
                 </div>
               )}
+
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex items-center gap-2">
                   <span className="font-bold text-ink">{entry.year}</span>
@@ -52,6 +57,7 @@ export default async function AdminHistoryPage() {
                   {entry.content}
                 </p>
               </div>
+
               <div className="flex shrink-0 flex-col items-end gap-2">
                 <Link
                   href={`/admin/history/${entry.id}/edit`}

@@ -4,8 +4,13 @@ export async function getHistoryEntries() {
   if (!process.env.DATABASE_URL) {
     return [];
   }
+
   return prisma.historyEntry.findMany({
-    orderBy: [{ order: "asc" }, { id: "asc" }],
+    orderBy: [
+      { year: "asc" },
+      { order: "asc" },
+      { id: "asc" },
+    ],
   });
 }
 
@@ -13,7 +18,10 @@ export async function getHistoryEntryById(id: number) {
   if (!process.env.DATABASE_URL) {
     return null;
   }
-  return prisma.historyEntry.findUnique({ where: { id } });
+
+  return prisma.historyEntry.findUnique({
+    where: { id },
+  });
 }
 
 export async function createHistoryEntry(data: {
@@ -34,23 +42,33 @@ export async function createHistoryEntry(data: {
 
 export async function updateHistoryEntry(
   id: number,
-  data: Partial<{
-    year: string;
-    content: string;
-    imageUrl: string | null;
-    order: number;
-  }>
+  data: {
+    year?: string;
+    content?: string;
+    imageUrl?: string | null;
+    order?: number;
+  },
 ) {
-  return prisma.historyEntry.update({ where: { id }, data });
+  return prisma.historyEntry.update({
+    where: { id },
+    data: {
+      ...(typeof data.year === "string" ? { year: data.year } : {}),
+      ...(typeof data.content === "string" ? { content: data.content } : {}),
+      ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
+      ...(typeof data.order === "number" ? { order: data.order } : {}),
+    },
+  });
 }
 
 export async function deleteHistoryEntry(id: number) {
-  return prisma.historyEntry.delete({ where: { id } });
+  return prisma.historyEntry.delete({
+    where: { id },
+  });
 }
 
-export function parseHistoryLines(content: string): string[] {
+export function parseHistoryLines(content: string) {
   return content
-    .split("\n")
+    .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
 }
