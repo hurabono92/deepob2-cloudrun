@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
 
 export async function getHistoryEntries() {
-  if (!process.env.DATABASE_URL) {
+  if (!(process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL)) {
     return [];
   }
 
@@ -15,7 +15,7 @@ export async function getHistoryEntries() {
 }
 
 export async function getHistoryEntryById(id: number) {
-  if (!process.env.DATABASE_URL) {
+  if (!(process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL)) {
     return null;
   }
 

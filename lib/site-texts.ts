@@ -22,7 +22,7 @@ export const LOCATION_EMAIL_DEFAULT = "deepob@naver.com";
 export const LOCATION_MAP_QUERY_DEFAULT = "서울특별시 관악구 낙성대로3길 15";
 
 export async function getSiteText(key: string) {
-  if (!process.env.DATABASE_URL) {
+  if (!(process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL)) {
     return null;
   }
   return prisma.siteText.findUnique({ where: { key } });
